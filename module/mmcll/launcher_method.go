@@ -735,14 +735,14 @@ func newLaunchStart(option LaunchOption, callback func([]string)) launchGame {
 
 // checkError 检查参数是否有误
 func (lg launchGame) checkError() error {
-	if lg.account.Online() == 0 {
+	if lg.account.Online() == 1 {
 		if b, _ := regexp.MatchString("^[a-zA-Z0-9]{3,16}$", lg.account.Name()); !b {
 			return NewMMCLLError(1, "user name is invalid")
 		}
 		if b, _ := regexp.MatchString("^[a-f0-9]{32}$", lg.account.Uuid()); !b {
 			return NewMMCLLError(2, "user uuid is invalid")
 		}
-	} else if lg.account.Online() == 1 {
+	} else if lg.account.Online() == 2 {
 		um := NewUrlMethod("https://api.minecraftservices.com/minecraft/profile")
 		ih, err := um.Get(lg.account.accessToken)
 		if err != nil {
@@ -763,11 +763,9 @@ func (lg launchGame) checkError() error {
 		if name != lg.account.Name() || uuid != lg.account.Uuid() {
 			return NewMMCLLError(99, "user name or uuid not equals your access token, if you try to login with another account, please logout and try again!")
 		}
-		//TODO: 微软账户判断
-	} else if lg.account.Online() == 2 {
-		fmt.Println("mmm")
+	} else if lg.account.Online() == 3 {
 		ap, err := os.Stat(lg.account.AlijPath())
-		if err != nil || !ap.IsDir() {
+		if err != nil || ap.IsDir() {
 			return NewMMCLLError(50, "AuthLib-Injector File Is Not Found!")
 		}
 		t := fmt.Sprintf("%s/authserver/validate", lg.account.Url())
@@ -779,26 +777,26 @@ func (lg launchGame) checkError() error {
 		}
 	}
 	cInfo, err := os.Stat(lg.javaPath)
-	if os.IsNotExist(err) {
-		return NewMMCLLError(3, "javaPath does not exist")
+	if err != nil {
+		return NewMMCLLError(3, "javaPath does not exist or cannot be accessed: "+err.Error())
 	} else if cInfo.IsDir() {
 		return NewMMCLLError(3, "javaPath is a directory")
 	}
 	cInfo, err = os.Stat(lg.rootPath)
-	if os.IsNotExist(err) {
-		return NewMMCLLError(4, "rootPath does not exist")
+	if err != nil {
+		return NewMMCLLError(4, "rootPath does not exist or cannot be accessed: "+err.Error())
 	} else if !cInfo.IsDir() {
 		return NewMMCLLError(4, "rootPath is not a directory")
 	}
 	cInfo, err = os.Stat(lg.versionPath)
-	if os.IsNotExist(err) {
-		return NewMMCLLError(5, "versionPath does not exist")
+	if err != nil {
+		return NewMMCLLError(5, "versionPath does not exist or cannot be accessed: "+err.Error())
 	} else if !cInfo.IsDir() {
 		return NewMMCLLError(5, "versionPath is not a directory")
 	}
 	cInfo, err = os.Stat(lg.gamePath)
-	if os.IsNotExist(err) {
-		return NewMMCLLError(6, "gamePath does not exist")
+	if err != nil {
+		return NewMMCLLError(6, "gamePath does not exist or cannot be accessed: "+err.Error())
 	} else if !cInfo.IsDir() {
 		return NewMMCLLError(6, "gamePath is not a directory")
 	}
@@ -812,7 +810,10 @@ func (lg launchGame) checkError() error {
 	if lg.minMemory < 256 || lg.minMemory > 1024 {
 		return NewMMCLLError(9, "minMemory out of range")
 	}
-	v, _ := mem.VirtualMemory()
+	v, err := mem.VirtualMemory()
+	if err != nil || v == nil {
+		return NewMMCLLError(12, "cannot get system memory info")
+	}
 	sysMem := v.Total / 1024 / 1024
 	if lg.maxMemory < 1024 || lg.maxMemory > uint32(sysMem) {
 		return NewMMCLLError(10, "maxMemory out of range")

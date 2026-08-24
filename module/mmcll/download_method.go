@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"math"
 	"math/rand"
 	"net/http"
 	"net/url"
@@ -12,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"sync"
+	"sync/atomic"
 )
 
 // ProxyType 代理设置
@@ -221,34 +221,39 @@ func (d DownloadSingle) StartDownload(callback func(string, int, string, int, in
 		// 初始化一个随机数，用于在下载时不要随机到别的数字。
 		randInt := strconv.FormatInt(rand.Int63(), 10)
 		var wg sync.WaitGroup
-		completed := 0
-		success := true
-		fileAvg := int64(math.Floor(float64(fileSize) / float64(d.MaximumThread)))
+		var completed atomic.Int64
+		var success atomic.Bool
+		success.Store(true)
+		threads := d.MaximumThread
+		if int64(threads) > fileSize {
+			threads = int(fileSize)
+		}
+		fileAvg := fileSize / int64(threads)
 		downProc := func(url string, id int, start int64, end int64) {
 			defer wg.Done()
 			tempPath := filepath.Join(os.TempDir(), randInt+strconv.Itoa(id)+".tmp")
 			stt, err := DownloadRange(url, start, end, d.Proxy, d.Headers, d.Cookies)
-			completed++
+			done := completed.Add(1)
 			if err != nil {
-				success = false
-				callback(d.Url, 0, err.Error(), 500, int64(d.MaximumThread), int64(completed))
+				success.Store(false)
+				callback(d.Url, 0, err.Error(), 500, int64(threads), done)
 			} else {
 				_ = SetBFile(tempPath, stt)
-				callback(d.Url, 0, "", 200, int64(d.MaximumThread), int64(completed))
+				callback(d.Url, 0, "", 200, int64(threads), done)
 			}
 		}
-		for i := 0; i < d.MaximumThread; i++ {
+		for i := 0; i < threads; i++ {
 			wg.Add(1)
 			start := fileAvg * int64(i)
-			end := fileAvg*int64(i+1) - 1
-			if i == d.MaximumThread-1 {
-				end = fileSize
+			end := start + fileAvg - 1
+			if i == threads-1 {
+				end = fileSize - 1
 			}
 			go downProc(d.Url, i, start, end)
 		}
 		wg.Wait()
-		if !success {
-			for i := 0; i < d.MaximumThread; i++ {
+		if !success.Load() {
+			for i := 0; i < threads; i++ {
 				_ = os.Remove(filepath.Join(os.TempDir(), randInt+strconv.Itoa(i)+".tmp"))
 			}
 			return
@@ -258,20 +263,31 @@ func (d DownloadSingle) StartDownload(callback func(string, int, string, int, in
 			exception(err.Error())
 			return
 		}
-		defer out.Close()
-		for i := 0; i < d.MaximumThread; i++ {
-			in, err := os.Open(filepath.Join(os.TempDir(), randInt+strconv.Itoa(i)+".tmp"))
+		mergeFailed := false
+		for i := 0; i < threads; i++ {
+			tempPath := filepath.Join(os.TempDir(), randInt+strconv.Itoa(i)+".tmp")
+			in, err := os.Open(tempPath)
 			if err != nil {
 				exception(err.Error())
-				continue
+				mergeFailed = true
+				break
 			}
 			_, err = io.Copy(out, in)
 			in.Close()
 			if err != nil {
 				exception(err.Error())
-				continue
+				mergeFailed = true
+				break
 			}
-			_ = os.Remove(filepath.Join(os.TempDir(), randInt+strconv.Itoa(i)+".tmp"))
+			_ = os.Remove(tempPath)
+		}
+		out.Close()
+		if mergeFailed {
+			_ = os.Remove(d.SavePath)
+			for i := 0; i < threads; i++ {
+				_ = os.Remove(filepath.Join(os.TempDir(), randInt+strconv.Itoa(i)+".tmp"))
+			}
+			return
 		}
 	} else if fileSize > 0 {
 		request, err := http.NewRequest(http.MethodGet, d.Url, nil)
@@ -297,7 +313,7 @@ func (d DownloadSingle) StartDownload(callback func(string, int, string, int, in
 			return
 		}
 		defer response.Body.Close()
-		if response.StatusCode < 200 && response.StatusCode >= 300 {
+		if response.StatusCode < 200 || response.StatusCode >= 300 {
 			exception("Status Code Is Not 200")
 			return
 		}

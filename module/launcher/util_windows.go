@@ -29,8 +29,11 @@ func getTimestampIdentify() string {
 	kernel32 := windows.NewLazySystemDLL("kernel32.dll")
 	proc := kernel32.NewProc("GetTickCount")
 	ret, _, _ := proc.Call()
-	vm, _ := mem.VirtualMemory()
-	result := strconv.FormatUint(uint64(ret)+2147483651, 10) + strconv.FormatUint(vm.Available, 10)
+	var available uint64
+	if vm, err := mem.VirtualMemory(); err == nil && vm != nil {
+		available = vm.Available
+	}
+	result := strconv.FormatUint(uint64(ret)+2147483651, 10) + strconv.FormatUint(available, 10)
 	return result
 }
 

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"image"
+	"image/draw"
 	"image/png"
 	"path/filepath"
 	runtime2 "runtime"
@@ -37,7 +38,14 @@ func CutHeadSkin(data []byte, isInner bool) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	rgba := img.(*image.NRGBA)
+	var rgba *image.NRGBA
+	if converted, ok := img.(*image.NRGBA); ok {
+		rgba = converted
+	} else {
+		bounds := img.Bounds()
+		rgba = image.NewNRGBA(image.Rect(0, 0, bounds.Dx(), bounds.Dy()))
+		draw.Draw(rgba, rgba.Bounds(), img, bounds.Min, draw.Src)
+	}
 	subHead := rgba.SubImage(image.Rect(mmcll.If(isInner, 8, 40).(int), 8, mmcll.If(isInner, 16, 48).(int), 16)).(*image.NRGBA)
 	var buf bytes.Buffer
 	err = png.Encode(&buf, subHead)

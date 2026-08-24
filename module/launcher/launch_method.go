@@ -329,7 +329,7 @@ func (lm *LaunchMethod) LaunchGame(exportArguments bool, showAccessToken bool) E
 	if !ok {
 		return exception("Array Index Out Of Bounds", "Version array index out of bounds")
 	}
-	isolation := rw.ReadConfig(configIniPath, "Document", "SelectIsolation") == "4"
+	isolation := rw.ReadConfig(configIniPath, "Version", "SelectIsolation") == "4"
 	gamePath := mmcll.If(isolation, ver, rootPath).(string)
 	option := mmcll.NewLaunchOption(accountStruct, javaPath, rootPath, ver, gamePath)
 	heightStr := rw.ReadConfig(configIniPath, "Document", "WindowHeight")
@@ -354,11 +354,11 @@ func (lm *LaunchMethod) LaunchGame(exportArguments bool, showAccessToken bool) E
 	if isCheckLibraries != "1" {
 		option.SetIsCheckLibraries(false)
 	}
-	additionalJVM := rw.ReadConfig(configIniPath, "Version", "AdditionalJVM")
+	additionalJVM := rw.ReadConfig(configIniPath, "Document", "AdditionalJVM")
 	if additionalJVM != "" {
 		option.SetAdditionalJvm(additionalJVM)
 	}
-	additionalGame := rw.ReadConfig(configIniPath, "Version", "AdditionalGame")
+	additionalGame := rw.ReadConfig(configIniPath, "Document", "AdditionalGame")
 	if additionalGame != "" {
 		option.SetAdditionalGame(additionalGame)
 	}

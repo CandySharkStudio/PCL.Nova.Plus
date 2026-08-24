@@ -112,6 +112,15 @@
                 currentNum = 24;
             }
             currentMemory = Math.round(totalMemory / (32 - currentNum + 1));
+            let saved = await ReadConfig("current", "Document", "MaxMemory");
+            if (saved == "" || Number.isNaN(parseInt(saved))) {
+                await WriteConfig(
+                    "current",
+                    "Document",
+                    "MaxMemory",
+                    currentMemory.toString(),
+                );
+            }
         }
     }
 
@@ -235,6 +244,12 @@
             "MaxMemoryLevel",
             num.toString(),
         );
+        await WriteConfig(
+            "current",
+            "Document",
+            "MaxMemory",
+            currentMemory.toString(),
+        );
     }
 
     async function toggleIsolation() {
@@ -343,7 +358,7 @@
             await WriteConfig(
                 "current",
                 "Document",
-                "AdditionalJVM",
+                "AdditionalGame",
                 additionalGame,
             );
         }

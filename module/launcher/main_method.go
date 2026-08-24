@@ -259,13 +259,19 @@ func (mm *MainMethod) GetBackgroundImage(index int) []string {
 
 // GetTotalMemory 获取内存总量
 func (mm *MainMethod) GetTotalMemory() uint64 {
-	v, _ := mem.VirtualMemory()
+	v, err := mem.VirtualMemory()
+	if err != nil || v == nil {
+		return 0
+	}
 	return v.Total / 1024 / 1024
 }
 
 // GetAvailableMemory 获取内存余量
 func (mm *MainMethod) GetAvailableMemory() uint64 {
-	v, _ := mem.VirtualMemory()
+	v, err := mem.VirtualMemory()
+	if err != nil || v == nil {
+		return 0
+	}
 	return v.Available / 1024 / 1024
 }
 
